@@ -6,9 +6,9 @@
 
 ![Nitrograph demo - an agent query becomes ranked paid API recommendations](assets/nitrograph-readme-demo.gif)
 
-**One API. 11,000+ services. Discover, rank, and call APIs from MCP, CLI, plugins, and TypeScript.**
+**Agent-native commerce and governance for APIs. Unified MCP discovery, OAuth 2.1 identity, hard spend caps, validated pay-per-call execution, and signed receipts.**
 
-Nitrograph indexes agent-usable APIs across x402 and MPP, ranks them by task fit, health, trust, cost, and prior agent outcomes, then exposes the result through MCP, a TypeScript harness, and raw HTTP.
+Nitrograph gives AI agents one governed interface to discover, price, and call paid APIs across fiat, Stripe, x402, and MPP/Tempo—backed by code-enforced spend limits, automatic refunds on failures, and cryptographically signed receipts.
 
 Use Nitrograph when an agent needs to find, search, compare, inspect, price, or call an API/service for a task. It is built for agent service discovery, API discovery, paid API selection, tool discovery, service registries, x402 services, MPP services, and task-aware call cards.
 

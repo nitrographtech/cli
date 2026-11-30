@@ -1,7 +1,7 @@
 {
   "name": "nitrograph",
   "version": "0.7.1",
-  "description": "One API. 11,000+ services. Discover, rank, and call APIs from MCP, CLI, plugins, and TypeScript.",
+  "description": "Agent-native commerce and governance CLI & MCP server: OAuth 2.1 identity, code-enforced spend caps, validated pay-per-call API execution, and signed receipts.",
   "type": "module",
   "bin": {
     "nitrograph": "dist/index.js"
