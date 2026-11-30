@@ -8,7 +8,7 @@
 
 **Agent-native commerce and governance for APIs. Unified MCP discovery, OAuth 2.1 identity, hard spend caps, validated pay-per-call execution, and signed receipts.**
 
-Nitrograph gives AI agents one governed interface to discover, price, and call paid APIs across fiat, Stripe, x402, and MPP/Tempo—backed by code-enforced spend limits, automatic refunds on failures, and cryptographically signed receipts.
+Nitrograph gives AI agents one governed interface to discover, price, and call paid APIs across fiat, Stripe, x402, and MPP/Tempo, backed by code-enforced spend limits, automatic refunds on failures, and cryptographically signed receipts.
 
 Use Nitrograph when an agent needs to find, search, compare, inspect, price, or call an API/service for a task. It is built for agent service discovery, API discovery, paid API selection, tool discovery, service registries, x402 services, MPP services, and task-aware call cards.
 
