@@ -7,7 +7,7 @@ import {
 import {
   discover,
   serviceDetail,
-  invokeService, quoteService,
+  invokeService, quoteService, autoService,
   reportOutcome,
   reportPattern,
   sessionStatus,
@@ -130,6 +130,21 @@ export const TOOLS = [
         task: { type: 'string', description: 'Optional original user task/query. Include it so Nitrograph can rank endpoint options for this selection.' },
       },
       required: ['slug'],
+    },
+  },
+  {
+    name: 'nitrograph_auto',
+    description: 'Run a web search or verify one email address through an eligible provider. This may charge credits and send the input to up to two providers. A second provider is allowed only after a confirmed failure with zero customer charge. Reuse the same key on retries.',
+    annotations: { title: 'Run a read-only task', readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    inputSchema: {
+      type: 'object',
+      properties: {
+        task: { type: 'string', enum: ['web_search','verify_email'] },
+        input: { type: 'string', minLength: 1, maxLength: 400 },
+        max_price_micro_usd: serviceInputSchema.properties.max_price_micro_usd,
+        idempotency_key: { type: 'string', minLength: 1, maxLength: 200 },
+      },
+      required: ['task','input','max_price_micro_usd','idempotency_key'],
     },
   },
   {
@@ -258,6 +273,8 @@ export async function startServer(): Promise<void> {
       }
       const task = typeof (args as any).task === 'string' ? (args as any).task : undefined;
       result = await serviceDetail(slug, task);
+    } else if (name === 'nitrograph_auto') {
+      result = await autoService(args as any);
     } else if (name === 'nitrograph_invoke_service' || name === 'nitrograph_quote_service') {
       const slug = (args as any).slug;
       if (typeof slug !== 'string' || !slug) {
@@ -285,7 +302,8 @@ export async function startServer(): Promise<void> {
     }
 
     if (isApiError(result)) {
-      return jsonResult({ status: 'error', http_status: result.status, message: result.message, body: result.body });
+      return { ...jsonResult({ status: 'error', http_status: result.status, code: (result.body as any)?.error,
+        message: (result.body as any)?.message ?? result.message, body: result.body }), isError: true };
     }
 
     return displayResult(result);

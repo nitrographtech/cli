@@ -7,6 +7,31 @@ async function main(): Promise<void> {
   const args = process.argv.slice(2);
   const cmd = args[0];
 
+  if (cmd === 'session' || cmd === 'quote' || cmd === 'invoke' || cmd === 'auto') {
+    const api = await import('./api.js');
+    let result;
+    if (cmd === 'session') {
+      result = await api.sessionStatus();
+    } else {
+      let json = args.slice(1).join(' ');
+      if (!json && !process.stdin.isTTY) {
+        process.stdin.setEncoding('utf8');
+        for await (const chunk of process.stdin) json += chunk;
+      }
+      if (!json) throw new Error('Provide one JSON request on stdin or as an argument');
+      const input = JSON.parse(json);
+      if (cmd !== 'auto') {
+        input.slug ??= input.service_slug;
+        delete input.service_slug;
+        if (!input.slug) throw new Error('A service slug is required');
+      }
+      result = await (cmd === 'auto' ? api.autoService : cmd === 'quote' ? api.quoteService : api.invokeService)(input);
+    }
+    process.stdout.write(JSON.stringify(api.isApiError(result) ? result.body ?? result : result) + '\\n');
+    if (api.isApiError(result) || api.isPaymentRequired(result)) process.exitCode = 1;
+    return;
+  }
+
   if (cmd === 'integrations') {
     const { runOkxCheck } = await import('./okx.js');
     await runOkxCheck(args.slice(1));
@@ -51,6 +76,10 @@ Usage:
   npx nitrograph login       Pair this machine: prints a code, you approve
                              once at nitrograph.com/pair, the key is stored
                              locally. First certified call is free.
+  npx nitrograph session     Show credits and remaining searches
+  npx nitrograph quote       Read a JSON request from stdin and preview pricing
+  npx nitrograph invoke      Execute an approved JSON request from stdin
+  npx nitrograph auto        Route a budgeted read-only JSON request from stdin
   npx nitrograph logout      Forget the stored key
   npx nitrograph server      Run the MCP server (stdio transport)
   npx nitrograph --version   Print version
@@ -65,6 +94,8 @@ Tools exposed by the MCP server:
   nitrograph_authenticate      Verify a key, or start/poll device pairing
   nitrograph_discover          Search and rank APIs/services for a task
   nitrograph_service_detail    Fetch call cards, schemas, pricing, gotchas
+  nitrograph_quote_service     Preview a selected route and options
+  nitrograph_auto              Choose a provider for a budgeted read-only query
   nitrograph_invoke_service    Invoke through Nitrograph with automatic outcome telemetry
   nitrograph_report_outcome    Record success/failure of a direct invocation
   nitrograph_report_pattern    Record a reusable successful workflow

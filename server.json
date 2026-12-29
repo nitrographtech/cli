@@ -3,7 +3,7 @@
   "name": "io.github.nitrographtech/nitrograph",
   "title": "Nitrograph",
   "description": "Agent-native commerce and governance layer for APIs: unified MCP discovery, OAuth 2.1 software identity, spend caps, validated pay-per-call execution, and signed receipts.",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "websiteUrl": "https://nitrograph.com",
   "repository": {
     "url": "https://github.com/nitrographtech/cli",

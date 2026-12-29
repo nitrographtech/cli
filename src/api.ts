@@ -85,7 +85,9 @@ async function request<T>(
     body = text;
   }
 
-  if (res.status === 429 || (res.status === 402 && !path.endsWith('/invoke'))) {
+  if ((res.status === 429 || res.status === 402) && !path.endsWith('/invoke')
+      && (path === '/v1/discover' || path.startsWith('/v1/service/'))
+      && ((body as any)?.error === 'free_tier_exhausted' || res.headers.has('x-nitrograph-payment-required'))) {
     const hdrs: Record<string, string> = {};
     res.headers.forEach((v, k) => { hdrs[k.toLowerCase()] = v; });
     const payAt = hdrs['x-nitrograph-payment-required'] ?? '/v1/pay-to-continue';
@@ -186,12 +188,16 @@ export function invokeService(input: InvokeServiceInput): Promise<ApiResult<Reco
   // client timeout must clear that plus network overhead, or a legitimately
   // slow provider call would be aborted here before the server responds.
   const providerTimeout = Number.isFinite(rest.timeout_ms as number) ? Number(rest.timeout_ms) : 60_000;
-  const timeoutMs = Math.min(providerTimeout, 60_000) + 10_000;
+  const timeoutMs = 2 * Math.min(providerTimeout, 60_000) + 10_000;
   return request<Record<string, unknown>>(
-    `/v1/service/${encodeURIComponent(slug)}/invoke`,
-    { method: 'POST', body: JSON.stringify(body) },
+    '/v1/invoke',
+    { method: 'POST', body: JSON.stringify({ ...body, service_slug: slug }) },
     { timeoutMs },
   );
+}
+
+export function autoService(input: import('./harness.js').AutoInput): Promise<ApiResult<Record<string, unknown>>> {
+  return request('/v1/auto', { method: 'POST', body: JSON.stringify(input) }, { timeoutMs: 140000 });
 }
 
 export interface ReportOutcomeInput {

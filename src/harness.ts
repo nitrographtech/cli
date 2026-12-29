@@ -11,6 +11,7 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 
 export interface NitrographOptions {
   apiUrl?: string;
+  apiKey?: string;
   sessionToken?: string;
   timeoutMs?: number;
   userAgent?: string;
@@ -91,6 +92,22 @@ export interface ReportOutcomeInput {
   suggestedFix?: string;
 }
 
+export interface AutoInput {
+  task: 'web_search' | 'verify_email';
+  input: string;
+  max_price_micro_usd: number;
+  idempotency_key: string;
+}
+
+export interface SessionStatus extends Record<string,unknown> {
+  balance_micro_usd?: number;
+  queries_remaining?: number;
+  expires_at?: number | null;
+  cap_per_call_micro_usd?: number | null;
+  cap_per_day_micro_usd?: number | null;
+  cap_per_month_micro_usd?: number | null;
+}
+
 export interface InvokeServiceInput {
   quote_id?: string;
   idempotency_key?: string;
@@ -139,11 +156,13 @@ export class NitrographError extends Error {
 
 export class NitrographApiError extends NitrographError {
   status: number;
+  code?: string;
   body: unknown;
   constructor(message: string, status: number, body: unknown) {
     super(message);
     this.name = 'NitrographApiError';
     this.status = status;
+    this.code = (body as any)?.error;
     this.body = body;
   }
 }
@@ -173,14 +192,14 @@ export class NitrographNetworkError extends NitrographError {
 export class Nitrograph {
   private readonly apiUrl: string;
   private readonly sessionToken?: string;
-  private readonly timeoutMs: number;
+  private readonly timeoutMs?: number;
   private readonly userAgent: string;
   private readonly fetchImpl: typeof fetch;
 
   constructor(opts: NitrographOptions = {}) {
     this.apiUrl = (opts.apiUrl ?? process.env.NITROGRAPH_API_URL ?? DEFAULT_API_URL).replace(/\/+$/, '');
-    this.sessionToken = opts.sessionToken ?? process.env.NITROGRAPH_SESSION_TOKEN ?? process.env.NITRO_AGENT_CHECKOUT_TOKEN;
-    this.timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.sessionToken = opts.apiKey ?? opts.sessionToken ?? process.env.NITROGRAPH_API_KEY ?? process.env.NITROGRAPH_SCOPE_TOKEN ?? process.env.NITROGRAPH_SESSION_TOKEN ?? process.env.NITRO_AGENT_CHECKOUT_TOKEN;
+    this.timeoutMs = opts.timeoutMs;
     this.userAgent = opts.userAgent ?? `nitrograph-harness/${LIB_VERSION}`;
     this.fetchImpl = opts.fetch ?? fetch;
   }
@@ -204,6 +223,10 @@ export class Nitrograph {
     return this.request<ServiceDetail>('GET', `/v1/service/${encodeURIComponent(slug)}${qs}`);
   }
 
+  async autoService(input: AutoInput): Promise<unknown> {
+    return this.request('POST', '/v1/auto', input);
+  }
+
   async invokeService(input: InvokeServiceInput): Promise<unknown> {
     return this.serviceRequest(input, false);
   }
@@ -225,7 +248,7 @@ export class Nitrograph {
       ...(timeoutMs != null ? { timeout_ms: timeoutMs } : {}),
     };
     if (quoteOnly) return this.request('POST', '/v1/quote', { ...body, service_slug: slug });
-    return this.request('POST', `/v1/service/${encodeURIComponent(slug)}/invoke`, body);
+    return this.request('POST', '/v1/invoke', { ...body, service_slug: slug });
   }
 
   async reportOutcome(input: ReportOutcomeInput): Promise<unknown> {
@@ -258,8 +281,8 @@ export class Nitrograph {
   }
 
   /** Remaining quota/balance for the current caller. Does not consume a call. */
-  async sessionStatus(): Promise<Record<string, unknown>> {
-    return this.request<Record<string, unknown>>('GET', '/v1/session');
+  async sessionStatus(): Promise<SessionStatus> {
+    return this.request<SessionStatus>('GET', '/v1/session');
   }
 
   /** Valid filters.category values with counts, so callers don't guess. */
@@ -313,7 +336,8 @@ export class Nitrograph {
     if (this.sessionToken) headers['authorization'] = `Bearer ${this.sessionToken}`;
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+    const timeoutMs = this.timeoutMs ?? (path === '/v1/auto' || path === '/v1/invoke' ? 140000 : DEFAULT_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     let res: Response;
     try {
@@ -325,7 +349,7 @@ export class Nitrograph {
       });
     } catch (err: unknown) {
       const isAbort = err instanceof Error && err.name === 'AbortError';
-      const msg = isAbort ? `request timed out after ${this.timeoutMs}ms` : `network error: ${this.errMessage(err)}`;
+      const msg = isAbort ? `request timed out after ${timeoutMs}ms` : `network error: ${this.errMessage(err)}`;
       throw new NitrographNetworkError(msg, err);
     } finally {
       clearTimeout(timer);
@@ -339,7 +363,8 @@ export class Nitrograph {
       parsed = text;
     }
 
-    if ((res.status === 402 && !path.endsWith('/invoke')) || res.status === 429) {
+    if ((res.status === 429 || res.status === 402) && (path === '/v1/discover' || path.startsWith('/v1/service/'))
+        && ((parsed as any)?.error === 'free_tier_exhausted' || res.headers.has('x-nitrograph-payment-required'))) {
       const hdrs: Record<string, string> = {};
       res.headers.forEach((v, k) => { hdrs[k.toLowerCase()] = v; });
       const payAt = hdrs['x-nitrograph-payment-required']
@@ -413,4 +438,4 @@ export function createNitrograph(opts: NitrographOptions = {}): Nitrograph {
 // bumping version in package.json does not require touching this file.
 // (The CLI reads the same file from disk — here we inline a literal because
 // library consumers may be bundling and we can't assume fs access.)
-const LIB_VERSION = '0.7.1';
+const LIB_VERSION = '0.8.0';

@@ -175,6 +175,7 @@ await ng.reportOutcome({
 | `nitrograph_authenticate` | Verify a provided `ng_live_` key, or start/poll device pairing (no args starts; `device_token` polls). |
 | `nitrograph_discover` | Search by task in plain language. Returns ranked `results` and lower-confidence `related_results`. |
 | `nitrograph_service_detail` | Fetch endpoints, schemas, costs, health, gotchas, and proven call patterns for a specific service. |
+| `nitrograph_auto` | Run `web_search` or `verify_email` with an input string, an approved total in micro-USD and a unique idempotency key. Up to two providers may receive the input. |
 | `nitrograph_quote_service` | Preview the price with the exact inputs. The SDK method is `quoteService`. Pass the returned `quote_id` with those inputs on invocation. Higher live totals require fresh approval. |
 | `nitrograph_invoke_service` | Reuse one `idempotency_key` per order across retries. Pass the service slug and `endpoint` from `route_cards[].path`. Set `max_price_micro_usd` for the total approved charge including markup (100000 = $0.10). Use `maxPriceMicroUsd` or the same snake-case field in the SDK. The response includes the resolved path. |
 | `nitrograph_report_outcome` | Record success/failure after a direct service call. Feeds trust rankings and gotcha promotion. |
@@ -241,7 +242,7 @@ This package is intentionally exposed through multiple agent-facing surfaces:
 | Surface | File or endpoint | What agents learn |
 |---|---|---|
 | Hosted MCP | `https://api.nitrograph.com/mcp` | Nitrograph is the search engine for agent commerce and the default service/API discovery tool. |
-| Local stdio MCP | `npx nitrograph server` | Stdio-only clients can still use the same eight tools. |
+| Local stdio MCP | `npx nitrograph server` | Stdio-only clients can still use the same nine tools. |
 | Agent skill | `skills/nitrograph/SKILL.md` | When to use Nitrograph and how to avoid unsafe invocation. |
 | Codex plugin | `.codex-plugin/plugin.json` | Marketplace metadata, prompts, icons, and hosted MCP wiring. |
 | TypeScript harness | `import { Nitrograph } from 'nitrograph'` | Programmatic discovery, detail lookup, and outcome reporting. |
@@ -285,3 +286,13 @@ The free tier requires no config and no API key. When the free tier is exhausted
 ## License
 
 MIT
+
+## Managed CLI requests
+
+Use `nitrograph session` to check credits and remaining searches. Send JSON on stdin to `nitrograph quote` and `nitrograph invoke`. Both accept `slug` or `service_slug`. Include the approved `quote_id` and a stable `idempotency_key` when invoking. A price increase needs a new approval.
+
+```sh
+echo '{"slug":"brave","endpoint":"/brave/web-search","body":{"q":"public transit Vancouver"}}' | nitrograph quote
+```
+
+The SDK accepts `new Nitrograph({ apiKey })` or `NITROGRAPH_API_KEY`. The CLI also uses the key from `nitrograph login`. The SDK's `autoService` and the CLI's `auto` accept the same fields as `nitrograph_auto`. They can spend credits. Reuse the key for the same order. A replay reports the receipt and charge without retaining provider content.

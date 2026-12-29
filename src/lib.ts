@@ -28,6 +28,8 @@ export type {
   DiscoveredService,
   ServiceDetail,
   InvokeServiceInput,
+  AutoInput,
+  SessionStatus,
   ReportOutcomeInput,
   ReportPatternInput,
   PatternStep,

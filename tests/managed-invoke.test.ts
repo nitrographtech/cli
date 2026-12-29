@@ -20,7 +20,7 @@ test('MCP and SDK send the selected path and preserve an over-cap response', asy
   assert.deepEqual(result.body, refusal);
   const sdk = new Nitrograph({ fetch: send });
   await assert.rejects(() => sdk.invokeService({ ...input, maxPriceMicroUsd: 0 }), NitrographApiError);
-  assert.deepEqual(requests, Array(2).fill({ endpoint: input.endpoint, max_price_micro_usd: 0 }));
+  assert.deepEqual(requests, Array(2).fill({ service_slug: input.slug, endpoint: input.endpoint, max_price_micro_usd: 0 }));
 });
 
 test('both clients send the same preview request without invoking', async context => {
@@ -35,4 +35,18 @@ test('both clients send the same preview request without invoking', async contex
   await quoteService(input);
   await new Nitrograph({ fetch: send }).quoteService(input);
   assert.deepEqual(requests,Array(2).fill({ service_slug: input.slug, endpoint: input.endpoint, body: input.body }));
+});
+
+test('only a real search-quota refusal offers a search upgrade', async context => {
+  const send = async () => Response.json({ error: 'scope_cap_exceeded', message: 'Budget reached' }, { status: 429 });
+  context.mock.method(globalThis, 'fetch', send);
+  const sdk = new Nitrograph({ fetch: send });
+  const input = { slug: 'example' };
+  for (const result of [await invokeService(input), await quoteService(input)]) {
+    assert.ok('error' in result && !('payment_required' in result));
+  }
+  await assert.rejects(() => sdk.invokeService(input), { code: 'scope_cap_exceeded', status: 429 });
+  await assert.rejects(() => sdk.quoteService(input), { code: 'scope_cap_exceeded', status: 429 });
+  const quota = new Nitrograph({ fetch: async () => Response.json({ error: 'free_tier_exhausted' }, { status: 429 }) });
+  await assert.rejects(() => quota.discover('example'), { name: 'NitrographPaymentRequiredError' });
 });

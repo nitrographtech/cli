@@ -21,6 +21,10 @@
       ]
     },
     {
+      "name": "nitrograph_auto",
+      "required": ["task", "input", "max_price_micro_usd", "idempotency_key"]
+    },
+    {
       "name": "nitrograph_quote_service",
       "required": [
         "slug"
