@@ -27,7 +27,7 @@ async function main(): Promise<void> {
       }
       result = await (cmd === 'auto' ? api.autoService : cmd === 'quote' ? api.quoteService : api.invokeService)(input);
     }
-    process.stdout.write(JSON.stringify(api.isApiError(result) ? result.body ?? result : result) + '\\n');
+    process.stdout.write(JSON.stringify(api.isApiError(result) ? result.body ?? result : result) + '\n');
     if (api.isApiError(result) || api.isPaymentRequired(result)) process.exitCode = 1;
     return;
   }
