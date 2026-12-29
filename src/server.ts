@@ -7,7 +7,7 @@ import {
 import {
   discover,
   serviceDetail,
-  invokeService,
+  invokeService, quoteService,
   reportOutcome,
   reportPattern,
   sessionStatus,
@@ -16,6 +16,43 @@ import {
 } from './api.js';
 import { authenticate } from './login.js';
 import { pkgVersion } from './version.js';
+
+const serviceInputSchema = {
+  type: 'object',
+  properties: {
+    slug: { type: 'string', description: 'Service slug as returned by nitrograph_discover.' },
+    endpoint: { type: 'string', minLength: 1, description: 'Preferred selector. Copy route_cards[].path exactly from service_detail.' },
+    endpoint_index: { type: 'integer', minimum: 0, description: 'Legacy zero-based registry index, independent of task-ranked route_cards. Use endpoint when possible.' },
+    max_price_micro_usd: { type: 'integer', minimum: 0, description: 'Hard limit on the total charge including markup, in millionths of a US dollar (100000 = $0.10). Set only within the approved budget. Zero permits free calls only.' },
+    query: {
+      type: 'object',
+      description: 'Optional query parameters to merge into the stored call recipe.',
+      additionalProperties: true,
+    },
+    body: {
+      anyOf: [
+        { type: 'object', additionalProperties: true },
+        { type: 'array' },
+        { type: 'string' },
+        { type: 'number' },
+        { type: 'boolean' },
+      ],
+      description: 'Optional request body to send instead of the stored example body. Pass JSON as a real object or array, not a JSON-encoded string; a string containing JSON is parsed before forwarding.',
+    },
+    body_type: {
+      type: 'string',
+      enum: ['json', 'form-data', 'text'],
+      description: 'Optional body encoding. Defaults to the stored recipe body type.',
+    },
+    headers: {
+      type: 'object',
+      description: 'Optional per-call headers. Hop-by-hop headers are stripped.',
+      additionalProperties: { type: 'string' },
+    },
+    timeout_ms: { type: 'number', description: 'Optional provider call timeout in milliseconds, max 60000.' },
+  },
+  required: ['slug'],
+} as const;
 
 export const TOOLS = [
   {
@@ -96,42 +133,22 @@ export const TOOLS = [
     },
   },
   {
+    name: 'nitrograph_quote_service',
+    description: 'Preview endpoint, provider price, options, markup, total, expiry and balance without executing a provider request. Pass quote_id to invoke with the same inputs. Higher live prices require approval.',
+    annotations: { title: 'Quote a service', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    inputSchema: serviceInputSchema,
+  },
+  {
     name: 'nitrograph_invoke_service',
     description:
       'Invoke a selected service through Nitrograph using its stored call recipe. Nitrograph automatically captures status, latency, endpoint, payment state, and network error class as outcome metadata; no separate nitrograph_report_outcome call is needed. A 402 payment challenge is returned to the caller and treated as neutral, not as a service failure. Do not send long-lived provider secrets through hosted MCP; for secret-authenticated providers, instrument direct calls locally and use nitrograph_report_outcome after the provider runs.',
     inputSchema: {
-      type: 'object',
+      ...serviceInputSchema,
       properties: {
-        slug: { type: 'string', description: 'Service slug as returned by nitrograph_discover.' },
-        endpoint_index: { type: 'number', description: 'Optional endpoint option index from service_detail.endpoints. Defaults to the primary call recipe.' },
-        query: {
-          type: 'object',
-          description: 'Optional query parameters to merge into the stored call recipe.',
-          additionalProperties: true,
-        },
-        body: {
-          anyOf: [
-            { type: 'object', additionalProperties: true },
-            { type: 'array' },
-            { type: 'string' },
-            { type: 'number' },
-            { type: 'boolean' },
-          ],
-          description: 'Optional request body to send instead of the stored example body. Pass JSON as a real object or array, not a JSON-encoded string; a string containing JSON is parsed before forwarding.',
-        },
-        body_type: {
-          type: 'string',
-          enum: ['json', 'form-data', 'text'],
-          description: 'Optional body encoding. Defaults to the stored recipe body type.',
-        },
-        headers: {
-          type: 'object',
-          description: 'Optional per-call headers. Hop-by-hop headers are stripped.',
-          additionalProperties: { type: 'string' },
-        },
-        timeout_ms: { type: 'number', description: 'Optional provider call timeout in milliseconds, max 60000.' },
+        ...serviceInputSchema.properties,
+        quote_id: { type: 'string', description: 'Approve the quoted total for these exact inputs before expiry.' },
+        idempotency_key: { type: 'string', minLength: 1, maxLength: 200, description: 'Unique per order. Reuse unchanged on every retry.' },
       },
-      required: ['slug'],
     },
   },
   {
@@ -182,7 +199,7 @@ export const TOOLS = [
   {
     name: 'nitrograph_session_status',
     description:
-      'Check remaining Nitrograph quota/balance WITHOUT consuming a call. Returns queries_remaining plus plan ("free" IP tier or "paid" session); paid sessions also return wallet and expires_at. Use it to budget before a batch of discover/service_detail/invoke calls, or to confirm a payment landed. A free-tier caller sees calls left in the current hour window; a paid caller (session token) sees remaining balance.',
+      'Check quota without consuming a search. Account credentials return balance_micro_usd, spending caps and expiry when applicable. Prepaid search sessions return wallet, expires_at and queries_remaining.',
     inputSchema: {
       type: 'object',
       properties: {},
@@ -241,12 +258,12 @@ export async function startServer(): Promise<void> {
       }
       const task = typeof (args as any).task === 'string' ? (args as any).task : undefined;
       result = await serviceDetail(slug, task);
-    } else if (name === 'nitrograph_invoke_service') {
+    } else if (name === 'nitrograph_invoke_service' || name === 'nitrograph_quote_service') {
       const slug = (args as any).slug;
       if (typeof slug !== 'string' || !slug) {
         return textResult('Error: slug is required');
       }
-      result = await invokeService(args as any);
+      result = await (name === 'nitrograph_quote_service' ? quoteService : invokeService)(args as any);
     } else if (name === 'nitrograph_report_outcome') {
       result = await reportOutcome(args as any);
     } else if (name === 'nitrograph_report_pattern') {

@@ -92,7 +92,12 @@ export interface ReportOutcomeInput {
 }
 
 export interface InvokeServiceInput {
+  quote_id?: string;
+  idempotency_key?: string;
   slug: string;
+  endpoint?: string;
+  maxPriceMicroUsd?: number;
+  max_price_micro_usd?: number;
   endpointIndex?: number;
   endpoint_index?: number;
   query?: Record<string, unknown>;
@@ -200,16 +205,26 @@ export class Nitrograph {
   }
 
   async invokeService(input: InvokeServiceInput): Promise<unknown> {
-    const { slug, endpointIndex, bodyType, timeoutMs, ...rest } = input;
+    return this.serviceRequest(input, false);
+  }
+
+  async quoteService(input: InvokeServiceInput): Promise<unknown> {
+    return this.serviceRequest(input, true);
+  }
+
+  private async serviceRequest(input: InvokeServiceInput, quoteOnly: boolean): Promise<unknown> {
+    const { slug, endpointIndex, maxPriceMicroUsd, bodyType, timeoutMs, ...rest } = input;
     if (!slug) throw new NitrographError('slug is required');
     const effectiveBodyType = bodyType ?? rest.body_type;
     const body = {
       ...rest,
       ...(rest.body !== undefined ? { body: normalizeJsonBody(rest.body, effectiveBodyType) } : {}),
+      ...(maxPriceMicroUsd != null ? { max_price_micro_usd: maxPriceMicroUsd } : {}),
       ...(endpointIndex != null ? { endpoint_index: endpointIndex } : {}),
       ...(bodyType != null ? { body_type: bodyType } : {}),
       ...(timeoutMs != null ? { timeout_ms: timeoutMs } : {}),
     };
+    if (quoteOnly) return this.request('POST', '/v1/quote', { ...body, service_slug: slug });
     return this.request('POST', `/v1/service/${encodeURIComponent(slug)}/invoke`, body);
   }
 
@@ -324,7 +339,7 @@ export class Nitrograph {
       parsed = text;
     }
 
-    if (res.status === 402 || res.status === 429) {
+    if ((res.status === 402 && !path.endsWith('/invoke')) || res.status === 429) {
       const hdrs: Record<string, string> = {};
       res.headers.forEach((v, k) => { hdrs[k.toLowerCase()] = v; });
       const payAt = hdrs['x-nitrograph-payment-required']

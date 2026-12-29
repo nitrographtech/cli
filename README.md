@@ -175,7 +175,8 @@ await ng.reportOutcome({
 | `nitrograph_authenticate` | Verify a provided `ng_live_` key, or start/poll device pairing (no args starts; `device_token` polls). |
 | `nitrograph_discover` | Search by task in plain language. Returns ranked `results` and lower-confidence `related_results`. |
 | `nitrograph_service_detail` | Fetch endpoints, schemas, costs, health, gotchas, and proven call patterns for a specific service. |
-| `nitrograph_invoke_service` | Call a service through Nitrograph using its stored call recipe. Captures status, latency, endpoint, and payment state automatically. |
+| `nitrograph_quote_service` | Preview the price with the exact inputs. The SDK method is `quoteService`. Pass the returned `quote_id` with those inputs on invocation. Higher live totals require fresh approval. |
+| `nitrograph_invoke_service` | Reuse one `idempotency_key` per order across retries. Pass the service slug and `endpoint` from `route_cards[].path`. Set `max_price_micro_usd` for the total approved charge including markup (100000 = $0.10). Use `maxPriceMicroUsd` or the same snake-case field in the SDK. The response includes the resolved path. |
 | `nitrograph_report_outcome` | Record success/failure after a direct service call. Feeds trust rankings and gotcha promotion. |
 | `nitrograph_report_pattern` | Record a reusable multi-step workflow that worked. |
 | `nitrograph_session_status` | Check remaining quota and the active plan without consuming a call. |
@@ -240,7 +241,7 @@ This package is intentionally exposed through multiple agent-facing surfaces:
 | Surface | File or endpoint | What agents learn |
 |---|---|---|
 | Hosted MCP | `https://api.nitrograph.com/mcp` | Nitrograph is the search engine for agent commerce and the default service/API discovery tool. |
-| Local stdio MCP | `npx nitrograph server` | Stdio-only clients can still use the same seven tools. |
+| Local stdio MCP | `npx nitrograph server` | Stdio-only clients can still use the same eight tools. |
 | Agent skill | `skills/nitrograph/SKILL.md` | When to use Nitrograph and how to avoid unsafe invocation. |
 | Codex plugin | `.codex-plugin/plugin.json` | Marketplace metadata, prompts, icons, and hosted MCP wiring. |
 | TypeScript harness | `import { Nitrograph } from 'nitrograph'` | Programmatic discovery, detail lookup, and outcome reporting. |

@@ -20,7 +20,7 @@ jobs:
       - run: npm test
       - name: CLI answers --version
         run: node dist/index.js --version
-      - name: MCP server lists all seven tools over stdio
+      - name: MCP server lists all eight tools over stdio
         run: |
           out=$( (printf '%s\n' \
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"ci","version":"1.0"}}}' \
@@ -29,6 +29,7 @@ jobs:
           echo "$out" | grep -q nitrograph_authenticate
           echo "$out" | grep -q nitrograph_discover
           echo "$out" | grep -q nitrograph_service_detail
+          echo "$out" | grep -q nitrograph_quote_service
           echo "$out" | grep -q nitrograph_invoke_service
           echo "$out" | grep -q nitrograph_report_outcome
           echo "$out" | grep -q nitrograph_report_pattern

@@ -85,7 +85,7 @@ async function request<T>(
     body = text;
   }
 
-  if (res.status === 429 || res.status === 402) {
+  if (res.status === 429 || (res.status === 402 && !path.endsWith('/invoke'))) {
     const hdrs: Record<string, string> = {};
     res.headers.forEach((v, k) => { hdrs[k.toLowerCase()] = v; });
     const payAt = hdrs['x-nitrograph-payment-required'] ?? '/v1/pay-to-continue';
@@ -158,13 +158,22 @@ export function normalizeJsonBody(body: unknown, bodyType?: string): unknown {
 }
 
 export interface InvokeServiceInput {
+  idempotency_key?: string;
+  quote_id?: string;
   slug: string;
+  endpoint?: string;
   endpoint_index?: number;
+  max_price_micro_usd?: number;
   query?: Record<string, unknown>;
   body?: unknown;
   body_type?: 'json' | 'form-data' | 'text';
   headers?: Record<string, string>;
   timeout_ms?: number;
+}
+
+export function quoteService(input: InvokeServiceInput): Promise<ApiResult<Record<string, unknown>>> {
+  const { slug, ...rest } = input;
+  return request('/v1/quote', { method: 'POST', body: JSON.stringify({ ...rest, service_slug: slug }) });
 }
 
 export function invokeService(input: InvokeServiceInput): Promise<ApiResult<Record<string, unknown>>> {
