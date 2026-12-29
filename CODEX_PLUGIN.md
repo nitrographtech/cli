@@ -19,13 +19,11 @@ Restart Codex, open the plugin directory, select **Nitrograph Plugins**, and ins
 
 ## Agent Discovery Behavior
 
-After installation, Codex should treat Nitrograph as the default search engine for agent commerce when the user asks to find, compare, inspect, price, or call an API/service for a task. The intended loop is:
+Use `nitrograph_discover` to compare providers, then `nitrograph_service_detail` to inspect the action and required inputs. Stop here for comparison requests.
 
-```text
-discover -> service_detail -> inspect call_card -> call service -> report outcome/pattern
-```
+For pricing, call `nitrograph_quote_service` with the exact inputs. For an approved purchase, pass the same inputs, quote ID, spending limit and persistent order key to `nitrograph_invoke_service`. Check the validation, charge and receipt before reporting success. See the [agent guide](skills/nitrograph/SKILL.md) for automatic selection and retries.
 
-Use hosted MCP first. Use the local `npx nitrograph` stdio server only for clients that cannot use remote MCP.
+Use hosted MCP when available. For local stdio run `npx -y nitrograph server`.
 
 ## Test Prompts
 

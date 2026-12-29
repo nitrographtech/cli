@@ -1,7 +1,7 @@
 {
   "name": "nitrograph",
-  "version": "0.8.0",
-  "description": "Agent-native commerce and governance CLI & MCP server: OAuth 2.1 identity, code-enforced spend caps, validated pay-per-call API execution, and signed receipts.",
+  "version": "0.8.1",
+  "description": "Find, quote and call APIs from AI agents with MCP, TypeScript or the CLI. Compare providers, set a budget and verify results with signed receipts.",
   "type": "module",
   "bin": {
     "nitrograph": "dist/index.js"
@@ -55,6 +55,9 @@
     "paid-apis",
     "x402",
     "mpp",
+    "typescript-sdk",
+    "web-search",
+    "email-verification",
     "skills"
   ],
   "author": "Nitrograph",

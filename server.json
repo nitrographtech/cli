@@ -2,8 +2,8 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.nitrographtech/nitrograph",
   "title": "Nitrograph",
-  "description": "Agent-native commerce and governance layer for APIs: unified MCP discovery, OAuth 2.1 software identity, spend caps, validated pay-per-call execution, and signed receipts.",
-  "version": "0.8.0",
+  "description": "Find APIs, quote exact inputs and run approved calls with validation and receipts.",
+  "version": "0.8.1",
   "websiteUrl": "https://nitrograph.com",
   "repository": {
     "url": "https://github.com/nitrographtech/cli",
@@ -37,7 +37,7 @@
         ]
       },
       "npmPackage": "nitrograph",
-      "agentLoop": "discover -> service_detail -> inspect call_card -> call service -> report outcome/pattern"
+      "agentLoop": "discover -> service_detail -> quote_service -> check approval -> invoke_service -> verify settlement and validation"
     }
   }
 }
